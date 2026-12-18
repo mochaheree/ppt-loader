@@ -1,6 +1,6 @@
 {
   "name": "cuevo-ppt-loader",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "CUEVO PPT Loader - loads PowerPoint slides into Resolume Arena as a live Spout source",
   "author": "mochaheree",
   "main": "src/main/index.js",

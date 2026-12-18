@@ -1,17 +1,19 @@
 # CUEVO PPT Loader
 
-Loads a PowerPoint file and sends its slides into Resolume Arena as a live
-Spout source — prev/next, autopilot, crossfades, loop — as an in-house
+Loads a PowerPoint file or PDF and sends its slides into Resolume Arena as a
+live Spout source — prev/next, autopilot, crossfades, loop — as an in-house
 alternative to paid FFGL "PPT loader" plugins.
 
 Electron + React + Tailwind v4. Windows only: Spout is a Windows-specific
 GPU texture-sharing API, and the alternate render engine drives Microsoft
 PowerPoint over COM.
 
-![Perform tab, a loaded deck sending slide 1 of 24](docs/perform.png)
+![Perform tab, a loaded deck live in Resolume on slide 1 of 24](docs/perform.png)
 
-*Perform is the whole job during a show: the slide, prev/next, and autopilot.
-Everything you'd only touch once — Spout, scale mode, engine — lives in Setup.*
+*Perform is the whole job during a show: the live slide, what comes next,
+prev/next, autopilot and a filmstrip to jump anywhere. Go live sits in the
+header, next to the tabs, so it is one click from every tab. Everything you'd
+only touch once — scale mode, crossfade, engine — lives in Setup.*
 
 ---
 
@@ -60,7 +62,7 @@ CUEVO_BUILD_OUTPUT=/c/temp/ppt-loader-release npm run build
 - **Resolume Arena 7**, with a **Spout** source added pointing at the sender
   name shown in Setup (`CUEVO PPT Loader` by default).
 - **LibreOffice** (free) for the default render engine — converts the .pptx to
-  a PDF, then rasterizes it. [Download](https://www.libreoffice.org/download/download/).
+  a PDF, then rasterizes it. Not needed for PDFs, which are rasterized as-is. [Download](https://www.libreoffice.org/download/download/).
   No separate PDF tool needed; that step is pure JS (`pdfjs-dist`).
 - **Microsoft PowerPoint**, optionally, for the alternate render engine —
   higher fidelity, driven over COM via a bundled PowerShell script. The engine
@@ -74,13 +76,22 @@ CUEVO_BUILD_OUTPUT=/c/temp/ppt-loader-release npm run build
 
 ## What it does
 
-![Setup tab: output sender name and scale mode, source and recent files, playback timing, render engine](docs/setup.png)
+![Start screen: drop zone, recent files, and the three steps to get a deck into Resolume](docs/start.png)
+
+*Drop a file anywhere on the window, or pick one from Recent. The Start button
+on Perform comes back here without unloading the deck, so the current slide
+keeps going out to Resolume until another file replaces it.*
+
+![Setup tab: output status, sender name, scale mode, crossfade, autopilot timing, render engine](docs/setup.png)
 
 *Everything here is configured once and remembered, the same split BeatSync
 uses: Setup is for before the show, Perform is for during it.*
 
-- **Load** a `.pptx` or `.ppt`, converted to per-slide PNGs and cached by file
-  hash — reopening an unchanged file is instant.
+- **Load** a `.pptx`, `.ppt` or `.pdf` — by drag-and-drop, the file picker, or
+  the recent list — converted to per-slide PNGs and cached by file hash, so
+  reopening an unchanged file is instant.
+- **Navigate** with Prev / Next, the filmstrip, or the keyboard: ← → (or ↑ ↓),
+  PageUp / PageDown for presentation clickers, Home / End for first / last.
 - **Prev / Next**, or **autopilot** — forward, reverse, or random, at a
   configurable interval, with a crossfade between slides if you want one.
 - **Loop**, or stop at the last slide.
@@ -111,6 +122,9 @@ uses: Setup is for before the show, Perform is for during it.*
                                                           v
                                               Resolume Arena's Spout source
 ```
+
+A `.pdf` skips the first step: it is already what LibreOffice would produce,
+so it goes straight to rasterizing, whichever render engine is selected.
 
 The PowerPoint engine replaces the first step with a PowerShell script driving
 PowerPoint over COM (`scripts/export-pptx.ps1`), exporting each slide to PNG
@@ -178,15 +192,17 @@ Saweria link, QRIS, and contact info.
 src/
   main/
     index.js            Electron main: window, IPC handlers, the slide:// protocol
-    converter.js         pptx -> PNG, both render engines, file-hash caching
+    converter.js         pptx/pdf -> PNG, both render engines, file-hash caching
     offscreenRenderer.js Offscreen compositor -> Spout frame feed, keepalive
     offscreen.html        Two-layer crossfade page the compositor drives
     slideEngine.js        Autopilot/loop/duration state machine
     spout.js              Thin wrapper over the native addon
   preload.cjs            contextBridge -> window.api
   renderer/
-    App.jsx               Perform / Setup / Donate tabs
-    components/ui/        Button, Card, Field, Input, Toggle, Badge, Segmented
+    App.jsx               Shell: header, Go live, keyboard, drag-and-drop, state
+    components/           Perform, Setup, Donate tabs + the Go live control
+    components/ui/        Button, Card, Field, Input, Toggle, Badge, Segmented,
+                          NumberStepper
 native/
   spout-sender/
     src/spout_sender.cc   node-addon-api binding: create / sendFrame / close
