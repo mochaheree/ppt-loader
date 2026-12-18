@@ -28,7 +28,7 @@ const PREV_KEYS = new Set(['ArrowLeft', 'ArrowUp', 'PageUp']);
 const cleanError = (err) =>
   String(err?.message || err).replace(/^Error invoking remote method '[^']+':\s*(Error:\s*)?/, '');
 
-const isPresentation = (name) => /\.pptx?$/i.test(name);
+const isPresentation = (name) => /\.(pptx?|pdf)$/i.test(name);
 
 export default function App() {
   const [tab, setTab] = useState('perform');
@@ -48,6 +48,8 @@ export default function App() {
   const [engines, setEngines] = useState(null);
   const [recent, setRecent] = useState([]);
   const [dragging, setDragging] = useState(false);
+  // Start screen over a loaded deck. View-only: the deck keeps playing.
+  const [showStart, setShowStart] = useState(false);
   const dragDepth = useRef(0);
 
   const refreshRecent = useCallback(async () => {
@@ -58,6 +60,7 @@ export default function App() {
     const offProgress = window.api.onConvertProgress((p) => setProgress(p.stage));
     const offComplete = window.api.onConvertComplete((d) => {
       setProgress(null);
+      setShowStart(false);
       setDeck(d);
     });
     const offDeckUpdate = window.api.onDeckUpdate((d) => setDeck(d));
@@ -92,7 +95,10 @@ export default function App() {
       setTab('perform');
       try {
         const result = await load();
-        if (result) setDeck(result);
+        if (result) {
+          setDeck(result);
+          setShowStart(false);
+        }
         await refreshRecent();
       } catch (err) {
         setProgress(null);
@@ -179,7 +185,7 @@ export default function App() {
 
   // Keyboard and presentation clickers (which send PageUp/PageDown).
   useEffect(() => {
-    if (tab !== 'perform' || !deck || progress) return undefined;
+    if (tab !== 'perform' || !deck || progress || showStart) return undefined;
     const onKey = (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
       if (e.target.closest?.('input, textarea, select, [contenteditable="true"]')) return;
@@ -192,7 +198,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [tab, deck, progress, handleNext, handlePrev, handlePlayAt]);
+  }, [tab, deck, progress, showStart, handleNext, handlePrev, handlePlayAt]);
 
   // Drag-and-drop anywhere in the window. Without preventDefault, Chromium
   // navigates the whole window to a dropped file.
@@ -213,7 +219,7 @@ export default function App() {
     const file = e.dataTransfer.files?.[0];
     if (!file) return;
     if (!isPresentation(file.name)) {
-      setError(`“${file.name}” is not a PowerPoint file. Drop a .pptx or .ppt.`);
+      setError(`“${file.name}” can’t be loaded. Drop a .pptx, .ppt or .pdf.`);
       return;
     }
     handleOpen(window.api.pathForFile(file));
@@ -316,6 +322,9 @@ export default function App() {
             duration={duration}
             onBrowse={handleBrowse}
             onOpen={handleOpen}
+            showStart={showStart}
+            onBack={() => setShowStart(true)}
+            onResume={() => setShowStart(false)}
             onNext={handleNext}
             onPrev={handlePrev}
             onPlayAt={handlePlayAt}
@@ -357,7 +366,7 @@ export default function App() {
           >
             <FileArrowUp size={40} className="text-primary-bright" />
             <p className="font-heading text-[17px] font-semibold">Drop to load presentation</p>
-            <p className="text-[13px] text-muted-foreground">.pptx or .ppt</p>
+            <p className="text-[13px] text-muted-foreground">.pptx, .ppt or .pdf</p>
           </div>
         </div>
       )}

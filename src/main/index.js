@@ -2,7 +2,7 @@ import { app, BrowserWindow, ipcMain, dialog, protocol, net, shell, clipboard } 
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import Store from 'electron-store';
-import { convertPresentation, isPowerPointAvailable, CACHE_ROOT } from './converter.js';
+import { convertPresentation, isPowerPointAvailable, isPdf, CACHE_ROOT } from './converter.js';
 import * as spout from './spout.js';
 import * as offscreen from './offscreenRenderer.js';
 import * as engine from './slideEngine.js';
@@ -150,8 +150,12 @@ async function loadPresentation(filePath) {
 
 ipcMain.handle('file:load', async () => {
   const result = await dialog.showOpenDialog(mainWindow, {
-    title: 'Load PowerPoint file',
-    filters: [{ name: 'PowerPoint', extensions: ['pptx', 'ppt'] }],
+    title: 'Load presentation',
+    filters: [
+      { name: 'Presentations', extensions: ['pptx', 'ppt', 'pdf'] },
+      { name: 'PowerPoint', extensions: ['pptx', 'ppt'] },
+      { name: 'PDF', extensions: ['pdf'] },
+    ],
     properties: ['openFile'],
   });
   if (result.canceled || result.filePaths.length === 0) return null;
@@ -173,8 +177,8 @@ ipcMain.handle('file:getRecent', () => store.get('recentFiles', []));
 // Used by the recent list and by drag-and-drop, so the extension is checked
 // here rather than trusting the renderer.
 ipcMain.handle('file:open', async (_event, filePath) => {
-  if (!/\.pptx?$/i.test(String(filePath))) {
-    throw new Error('Only .pptx and .ppt files can be loaded.');
+  if (!/\.(pptx?|pdf)$/i.test(String(filePath))) {
+    throw new Error('Only .pptx, .ppt and .pdf files can be loaded.');
   }
   const deck = await loadPresentation(filePath);
   rememberRecent(filePath);
@@ -190,7 +194,7 @@ ipcMain.handle('engine:list', async () => ({
 // than waiting for the next file open.
 ipcMain.handle('engine:set', async (_event, engineName) => {
   store.set('deckSettings', { ...getSettings(), engine: engineName });
-  if (currentDeck) await loadPresentation(currentDeck.filePath);
+  if (currentDeck && !isPdf(currentDeck.filePath)) await loadPresentation(currentDeck.filePath);
   return { engine: engineName };
 });
 

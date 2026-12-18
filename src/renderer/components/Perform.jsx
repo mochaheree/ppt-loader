@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  ArrowUUpLeft,
   CaretDown,
   CaretLeft,
   CaretRight,
   CircleNotch,
   ClockCounterClockwise,
   FileArrowUp,
+  FilePdf,
   FilePpt,
   FolderOpen,
   Prohibit,
@@ -35,6 +37,12 @@ const AUTOPILOT = [
 ];
 
 export const fileName = (p) => p.split(/[\\/]/).pop();
+const isPdf = (p) => /\.pdf$/i.test(p);
+
+function FileIcon({ path, size = 18, className = '' }) {
+  const Icon = isPdf(path) ? FilePdf : FilePpt;
+  return <Icon size={size} className={`shrink-0 text-primary-bright ${className}`} />;
+}
 const folderOf = (p) => p.split(/[\\/]/).slice(0, -1).join('\\');
 
 // Which slide the next step lands on, given direction and loop. null means it
@@ -50,7 +58,7 @@ function upcomingIndex(deck) {
 export default function Perform(props) {
   const { deck, progress } = props;
   if (progress) return <Converting stage={progress} name={props.loadingName} />;
-  if (!deck) return <EmptyState {...props} />;
+  if (!deck || props.showStart) return <EmptyState {...props} />;
   return <Loaded {...props} />;
 }
 
@@ -70,11 +78,33 @@ function Converting({ stage, name }) {
   );
 }
 
-function EmptyState({ recent, onBrowse, onOpen, spoutStatus }) {
+function EmptyState({ deck, sending, recent, onBrowse, onOpen, onResume, spoutStatus }) {
   const senderName = spoutStatus?.senderName ?? 'CUEVO PPT Loader';
   return (
-    <div className="flex min-h-full items-center justify-center py-4">
-      <div className="grid w-full max-w-[560px] gap-6">
+    // m-auto rather than items-center: centred flex content that overflows
+    // would be clipped at the top instead of scrolling.
+    <div className="flex h-full overflow-y-auto py-4">
+      <div className="m-auto grid w-full max-w-[560px] gap-6">
+        {/* Back here with a deck still loaded: it keeps playing (and sending)
+            until another file replaces it. */}
+        {deck && (
+          <div
+            className="flex items-center gap-3 rounded-lg border border-border bg-card px-4 py-3"
+          >
+            <FileIcon path={deck.filePath} />
+            <span className="grid min-w-0 flex-1">
+              <span className="truncate text-[13px] font-medium">{fileName(deck.filePath)}</span>
+              <span className="text-[11px] text-muted-foreground">
+                Still loaded · slide {deck.currentIndex + 1} / {deck.slideCount}
+                {sending ? ' · still live in Resolume' : ''}
+              </span>
+            </span>
+            <Button size="sm" variant="secondary" onClick={onResume}>
+              Back to deck <CaretRight size={13} weight="bold" />
+            </Button>
+          </div>
+        )}
+
         <button
           type="button"
           onClick={onBrowse}
@@ -89,11 +119,11 @@ function EmptyState({ recent, onBrowse, onOpen, spoutStatus }) {
           />
           <span className="grid gap-1">
             <span className="font-heading text-[17px] font-semibold">
-              Drop a PowerPoint file here
+              Drop a presentation here
             </span>
             <span className="text-[13px] text-muted-foreground">
               or <span className="text-primary-bright underline underline-offset-2">browse</span>{' '}
-              for a .pptx or .ppt
+              for a .pptx, .ppt or .pdf
             </span>
           </span>
         </button>
@@ -104,7 +134,7 @@ function EmptyState({ recent, onBrowse, onOpen, spoutStatus }) {
               <ClockCounterClockwise size={13} /> Recent
             </span>
             <div className="grid overflow-hidden rounded-lg border border-border bg-card">
-              {recent.slice(0, 5).map((p) => (
+              {recent.filter((p) => p !== deck?.filePath).slice(0, 5).map((p) => (
                 <RecentRow key={p} path={p} onClick={() => onOpen(p)} />
               ))}
             </div>
@@ -145,7 +175,7 @@ function RecentRow({ path, onClick }) {
       className="flex items-center gap-3 border-b border-border px-4 py-2.5 text-left
         transition-colors last:border-b-0 hover:bg-accent"
     >
-      <FilePpt size={18} className="shrink-0 text-primary-bright" />
+      <FileIcon path={path} />
       <span className="grid min-w-0">
         <span className="truncate text-[13px] font-medium">{fileName(path)}</span>
         <span className="truncate text-[11px] text-muted-foreground">{folderOf(path)}</span>
@@ -161,6 +191,7 @@ function Loaded({
   duration,
   onBrowse,
   onOpen,
+  onBack,
   onNext,
   onPrev,
   onPlayAt,
@@ -177,12 +208,23 @@ function Loaded({
       {/* Toolbar: what is loaded. Going live is in the header. */}
       <div className="flex items-center gap-4">
         <div className="flex min-w-0 items-center gap-3">
-          <FilePpt size={20} className="shrink-0 text-primary-bright" />
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onBack}
+            title="Back to the start screen. The deck stays loaded and keeps sending."
+          >
+            <ArrowUUpLeft size={15} /> Start
+          </Button>
+          <span className="h-6 w-px shrink-0 bg-border" />
+          <FileIcon path={deck.filePath} size={20} />
           <div className="grid min-w-0">
             <span className="truncate text-[14px] font-semibold" title={deck.filePath}>
               {fileName(deck.filePath)}
             </span>
-            <span className="text-[11px] text-muted-foreground">{deck.slideCount} slides</span>
+            <span className="text-[11px] text-muted-foreground">
+              {deck.slideCount} {isPdf(deck.filePath) ? 'pages' : 'slides'}
+            </span>
           </div>
           <OpenMenu recent={recent} current={deck.filePath} onBrowse={onBrowse} onOpen={onOpen} />
         </div>
@@ -480,7 +522,7 @@ function OpenMenu({ recent, current, onBrowse, onOpen }) {
                   onClick={pick(() => onOpen(p))}
                   className="flex items-center gap-2.5 px-3 py-1.5 text-left text-[13px] hover:bg-accent"
                 >
-                  <FilePpt size={16} className="shrink-0 text-primary-bright" />
+                  <FileIcon path={p} size={16} />
                   <span className="truncate">{fileName(p)}</span>
                 </button>
               ))}

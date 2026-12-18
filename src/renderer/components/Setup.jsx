@@ -116,8 +116,8 @@ export default function Setup({
             progress
               ? 'Re-rendering the open presentation…'
               : engines && !engines.powerPointAvailable
-              ? 'PowerPoint is not installed, so LibreOffice is used. Switching re-renders the open file.'
-              : 'PowerPoint matches fonts and effects most faithfully. Switching re-renders the open file.'
+              ? 'PowerPoint is not installed, so LibreOffice is used. PDFs are loaded as they are.'
+              : 'PowerPoint matches fonts and effects most faithfully. PDFs are loaded as they are.'
           }
         >
           {engines && (

@@ -79,6 +79,11 @@ async function convertPptxToPdf(pptxPath, outDir) {
   return pdfPath;
 }
 
+// Pages from PowerPoint/LibreOffice are 960x540pt, so 2x gives 1920x1080.
+// Arbitrary PDFs can have far larger pages (posters, scans), so the long edge
+// is capped to keep each PNG a sane size for Spout.
+const MAX_EDGE_PX = 3840;
+
 async function rasterizePdfToPngs(pdfPath, outDir, { scale = 2 } = {}) {
   // pdfjs-dist legacy build works under plain Node without a DOM.
   const pdfjsLib = await import('pdfjs-dist/legacy/build/pdf.mjs');
@@ -89,7 +94,9 @@ async function rasterizePdfToPngs(pdfPath, outDir, { scale = 2 } = {}) {
   const slides = [];
   for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
     const page = await pdfDoc.getPage(pageNum);
-    const viewport = page.getViewport({ scale });
+    const base = page.getViewport({ scale: 1 });
+    const pageScale = Math.min(scale, MAX_EDGE_PX / Math.max(base.width, base.height));
+    const viewport = page.getViewport({ scale: pageScale });
     const canvas = createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
     const ctx = canvas.getContext('2d');
 
@@ -152,11 +159,16 @@ async function convertWithPowerPoint(pptxPath, outDir, { width = 1920, height = 
   return slides;
 }
 
+export const isPdf = (filePath) => /\.pdf$/i.test(filePath);
+
 /**
- * Converts a .pptx/.ppt file into a set of per-slide PNGs, caching by file
- * hash so re-opening an unchanged file skips reconversion.
+ * Converts a .pptx/.ppt/.pdf file into a set of per-slide PNGs, caching by
+ * file hash so re-opening an unchanged file skips reconversion. A PDF is
+ * already the intermediate format, so it skips the render engine entirely.
  */
-export async function convertPresentation(pptxPath, { onProgress, engine = 'libreoffice' } = {}) {
+export async function convertPresentation(pptxPath, { onProgress, engine: requested = 'libreoffice' } = {}) {
+  // 'pdf' as the engine keeps one cache entry per PDF whichever engine is set.
+  const engine = isPdf(pptxPath) ? 'pdf' : requested;
   const hash = await fileHash(pptxPath, engine);
   const outDir = path.join(CACHE_ROOT, hash);
   const manifestPath = path.join(outDir, 'manifest.json');
@@ -171,7 +183,10 @@ export async function convertPresentation(pptxPath, { onProgress, engine = 'libr
   await fs.mkdir(outDir, { recursive: true });
 
   let slides;
-  if (engine === 'powerpoint') {
+  if (engine === 'pdf') {
+    onProgress?.({ stage: 'rasterize' });
+    slides = await rasterizePdfToPngs(pptxPath, outDir);
+  } else if (engine === 'powerpoint') {
     onProgress?.({ stage: 'powerpoint-export' });
     slides = await convertWithPowerPoint(pptxPath, outDir);
   } else {
