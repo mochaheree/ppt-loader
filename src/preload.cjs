@@ -1,9 +1,11 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('api', {
   fileLoad: () => ipcRenderer.invoke('file:load'),
   fileGetRecent: () => ipcRenderer.invoke('file:getRecent'),
   fileOpen: (filePath) => ipcRenderer.invoke('file:open', filePath),
+  // File.path was removed from Electron; dropped files resolve through here.
+  pathForFile: (file) => webUtils.getPathForFile(file),
 
   engineList: () => ipcRenderer.invoke('engine:list'),
   engineSet: (engine) => ipcRenderer.invoke('engine:set', engine),

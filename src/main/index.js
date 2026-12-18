@@ -156,16 +156,30 @@ ipcMain.handle('file:load', async () => {
   });
   if (result.canceled || result.filePaths.length === 0) return null;
   const filePath = result.filePaths[0];
-  const recent = new Set(store.get('recentFiles', []));
-  recent.add(filePath);
-  store.set('recentFiles', Array.from(recent).slice(-10));
-
+  rememberRecent(filePath);
   return loadPresentation(filePath);
 });
 
+// Most recent last, capped at 10. Re-opening a file moves it to the end, so the
+// list the renderer shows (reversed) always leads with what was used last.
+function rememberRecent(filePath) {
+  const recent = store.get('recentFiles', []).filter((p) => p !== filePath);
+  recent.push(filePath);
+  store.set('recentFiles', recent.slice(-10));
+}
+
 ipcMain.handle('file:getRecent', () => store.get('recentFiles', []));
 
-ipcMain.handle('file:open', (_event, filePath) => loadPresentation(filePath));
+// Used by the recent list and by drag-and-drop, so the extension is checked
+// here rather than trusting the renderer.
+ipcMain.handle('file:open', async (_event, filePath) => {
+  if (!/\.pptx?$/i.test(String(filePath))) {
+    throw new Error('Only .pptx and .ppt files can be loaded.');
+  }
+  const deck = await loadPresentation(filePath);
+  rememberRecent(filePath);
+  return deck;
+});
 
 ipcMain.handle('engine:list', async () => ({
   current: getSettings().engine,

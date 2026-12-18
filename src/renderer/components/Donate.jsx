@@ -45,76 +45,78 @@ export default function Donate() {
   }, []);
 
   return (
-    <div className="mx-auto grid w-full max-w-[960px] gap-4">
-      <Card title="Support CUEVO PPT Loader">
-        <div className="grid gap-3 text-[13px] leading-relaxed text-muted-foreground">
-          <p>
-            If you found this project helpful, consider supporting it with a donation. Any amount is
-            appreciated and helps keep it maintained and improved.
-          </p>
-          <p>
-            Looking for a custom app, tool, or have an idea you&apos;d like built? Feel free to reach
-            out — see contacts below.
-          </p>
-        </div>
-      </Card>
+    <div className="mx-auto grid w-full max-w-[900px] items-start gap-4 md:grid-cols-[1fr_300px]">
+      <div className="grid gap-4">
+        <Card title="Support CUEVO PPT Loader">
+          <div className="grid gap-3 text-[13px] leading-relaxed text-muted-foreground">
+            <p>
+              If you found this project helpful, consider supporting it with a donation. Any amount
+              is appreciated and helps keep it maintained and improved.
+            </p>
+            <p>
+              Looking for a custom app, tool, or have an idea you&apos;d like built? Feel free to
+              reach out — see contacts below.
+            </p>
+          </div>
+        </Card>
 
-      <div className="grid gap-4 md:grid-cols-2">
         <Card
           title="Saweria"
           description="Opens in your browser. Accepts QRIS, bank transfer, and most Indonesian e-wallets."
         >
-          <div className="grid gap-3">
-            <div
-              className="rounded-md border border-border bg-secondary/40 px-3 py-2.5
-                font-mono text-[12px] text-foreground/85"
-            >
-              {SAWERIA_URL}
-            </div>
-            <div className="flex gap-2">
-              <Button onClick={() => window.open(SAWERIA_URL, '_blank')}>
-                <ArrowSquareOut size={15} /> Open Saweria
-              </Button>
-              <Button variant="outline" onClick={copyLink}>
-                {copied ? (
-                  <>
-                    <Check size={15} className="text-primary-bright" /> Copied
-                  </>
-                ) : (
-                  <>
-                    <Copy size={15} /> Copy link
-                  </>
-                )}
-              </Button>
-            </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button onClick={() => window.open(SAWERIA_URL, '_blank')}>
+              <ArrowSquareOut size={15} /> Open Saweria
+            </Button>
+            <Button variant="outline" onClick={copyLink}>
+              {copied ? (
+                <>
+                  <Check size={15} className="text-primary-bright" /> Copied
+                </>
+              ) : (
+                <>
+                  <Copy size={15} /> Copy link
+                </>
+              )}
+            </Button>
+            <span className="font-mono text-[12px] text-muted-foreground">{SAWERIA_URL}</span>
           </div>
         </Card>
 
-        <Card
-          title="QRIS"
-          description="Scan with DANA, GoPay, OVO, ShopeePay, LinkAja, or any banking app."
-        >
-          <div className="grid gap-3">
-            {/* White backing: a QR code needs bright/dark contrast to scan, and on
-                this dark card a transparent background can fail a real scan. */}
-            <div className="flex justify-center rounded-md bg-white p-3">
-              <img src={qris} alt="QRIS payment code" width="230" height="230" className="block" />
-            </div>
-            <div>
-              <p className="text-[13px] font-medium text-foreground">{QRIS_NAME}</p>
-              <p className="font-mono text-[11px] text-muted-foreground">{QRIS_NMID}</p>
-            </div>
+        <Card title="Contact">
+          <div className="grid gap-1">
+            {CONTACTS.map(({ Icon, label, handle, url }) => (
+              <button
+                key={label}
+                type="button"
+                onClick={() => window.open(url, '_blank')}
+                className="flex items-center gap-3 rounded-md px-2 py-2 text-left text-[13px]
+                  transition-colors hover:bg-accent"
+              >
+                <Icon size={16} className="text-muted-foreground" />
+                <span className="w-20 font-medium">{label}</span>
+                <span className="truncate text-muted-foreground">{handle}</span>
+                <ArrowSquareOut size={13} className="ml-auto shrink-0 text-muted-foreground" />
+              </button>
+            ))}
           </div>
         </Card>
       </div>
 
-      <Card title="Contact">
-        <div className="flex flex-wrap gap-2">
-          {CONTACTS.map(({ Icon, label, handle, url }) => (
-            <Button key={label} variant="outline" size="sm" onClick={() => window.open(url, '_blank')}>
-              <Icon size={14} /> {label} <span className="text-muted-foreground">{handle}</span>
-            </Button>
-          ))}
+      <Card
+        title="QRIS"
+        description="Scan with DANA, GoPay, OVO, ShopeePay, LinkAja, or any banking app."
+      >
+        <div className="grid gap-3">
+          {/* White backing: a QR code needs bright/dark contrast to scan, and on
+              this dark card a transparent background can fail a real scan. */}
+          <div className="flex justify-center rounded-md bg-white p-3">
+            <img src={qris} alt="QRIS payment code" width="230" height="230" className="block" />
+          </div>
+          <div>
+            <p className="text-[13px] font-medium text-foreground">{QRIS_NAME}</p>
+            <p className="font-mono text-[11px] text-muted-foreground">{QRIS_NMID}</p>
+          </div>
         </div>
       </Card>
     </div>
